@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <title>Sistem Pendeteksi Alat Tulis untuk Anak Tuna Rungu</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+
+    <style>
+        body {
+            background-color: #f4f6f9;
+        }
+        .card {
+            border-radius: 15px;
+        }
+        video, img {
+            border-radius: 10px;
+        }
+    </style>
+</head>
+<body>
+
+<!-- NAVBAR -->
+<nav class="navbar navbar-dark bg-dark">
+    <div class="container-fluid">
+        <span class="navbar-brand">
+            📷 Sistem Pendeteksi Alat Tulis untuk Anak Tuna Rungu
+        </span>
+    </div>
+</nav>
+
+<!-- DESKRIPSI -->
+<div class="container mt-3">
+    <div class="alert alert-info text-center">
+        Sistem ini membantu anak tuna rungu mengenali alat tulis menggunakan Artificial Intelligence (YOLOv8).
+    </div>
+</div>
+
+<div class="container mt-3">
+
+    <!-- TOMBOL -->
+    <div class="text-center mb-3">
+        <button class="btn btn-success" onclick="startCamera()">▶️ Start Kamera</button>
+        <button class="btn btn-danger" onclick="stopCamera()">⛔ Stop Kamera</button>
+    </div>
+
+    <div class="row">
+
+        <!-- Kamera -->
+        <div class="col-md-6">
+            <div class="card shadow p-3">
+                <h5 class="text-center">🎥 Kamera</h5>
+                <video id="video" class="w-100" autoplay></video>
+            </div>
+        </div>
+
+        <!-- Hasil -->
+        <div class="col-md-6">
+            <div class="card shadow p-3">
+                <h5 class="text-center">🤖 Hasil Deteksi</h5>
+                <img id="result" class="w-100"/>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Statistik -->
+    <div class="card mt-4 p-4 text-center shadow">
+        <h4 id="jumlah">Jumlah Objek: 0</h4>
+        <div id="jenis"></div>
+    </div>
+
+</div>
+
+<canvas id="canvas" style="display:none;"></canvas>
+
+<script>
+let stream = null;
+let interval = null;
+
+const video = document.getElementById("video");
+const canvas = document.getElementById("canvas");
+const resultImg = document.getElementById("result");
+const jumlahText = document.getElementById("jumlah");
+const jenisDiv = document.getElementById("jenis");
+
+// ▶️ START CAMERA
+function startCamera() {
+    navigator.mediaDevices.getUserMedia({ video: true })
+    .then(s => {
+        stream = s;
+        video.srcObject = stream;
+
+        interval = setInterval(sendFrame, 1000);
+    });
+}
+
+// ⛔ STOP CAMERA
+function stopCamera() {
+    if (stream) {
+        stream.getTracks().forEach(track => track.stop());
+    }
+    clearInterval(interval);
+}
+
+// 🔁 KIRIM FRAME
+function sendFrame() {
+    const ctx = canvas.getContext("2d");
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+
+    ctx.drawImage(video, 0, 0);
+
+    const data = canvas.toDataURL("image/jpeg");
+
+    fetch("/detect", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ image: data })
+    })
+    .then(res => res.json())
+    .then(data => {
+        resultImg.src = "data:image/jpeg;base64," + data.image;
+        jumlahText.innerText = "Jumlah Objek: " + data.jumlah;
+
+        // tampilkan per jenis
+        let html = "<h5>Detail:</h5>";
+        for (let key in data.per_jenis) {
+            html += `<p>${key} : ${data.per_jenis[key]}</p>`;
+        }
+        jenisDiv.innerHTML = html;
+    });
+}
+</script>
+
+</body>
+</html>
